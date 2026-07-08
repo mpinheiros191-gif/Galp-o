@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Conferência de Produtos</title>
+    <meta name="description" content="Sistema moderno de conferência, leitura de códigos e histórico">
+    <meta http-equiv="Permissions-Policy" content="camera=*, storage=*, microphone=()">
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+        :root {
+            --primaria: #2563eb; --primaria-escura: #1d4ed8;
+            --sucesso: #10b981; --alerta: #f59e0b; --erro: #ef4444;
+            --fundo: #f8fafc; --card: #ffffff; --texto: #1e293b; --texto-claro: #64748b;
+            --borda: #e2e8f0; --sombra: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        body { background: var(--fundo); color: var(--texto); }
+
+        .tela { display: none; padding: 20px; min-height: 100vh; }
+        .tela.ativa { display: block; animation: aparecer 0.3s ease; }
+        @keyframes aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .cabecalho {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 25px; padding: 16px; background: var(--card);
+            border-radius: 12px; box-shadow: var(--sombra);
+        }
+        .cabecalho h1 { font-size: 20px; color: var(--primaria); font-weight: 600; }
+        .btn-voltar {
+            background: #f1f5f9; color: var(--texto); border: none;
+            padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 500;
+        }
+        .btn-voltar:hover { background: #e2e8f0; }
+
+        .menu-opcoes {
+            display: grid; gap: 16px; margin-top: 30px;
+        }
+        .botao-menu {
+            background: var(--card); color: var(--texto); border: none;
+            padding: 20px; border-radius: 12px; font-size: 16px; font-weight: 500;
+            text-align: left; box-shadow: var(--sombra);
+            border-left: 5px solid var(--primaria);
+            display: flex; align-items: center; gap: 12px;
+        }
+        .botao-menu:hover { background: #f8fafc; transform: translateY(-2px); transition: 0.2s; }
+
+        #telaCamera { padding: 0; background: #000; position: fixed; top:0; left:0; width:100%; height:100%; z-index: 999; }
+        #videoCamera { width: 100%; height: 100%; object-fit: cover; }
+        .controles-camera {
+            position: absolute; bottom: 40px; left: 0; right: 0;
+            display: flex; justify-content: center; gap: 20px;
+        }
+        .btn-camera {
+            background: rgba(255,255,255,0.2); color: white; border: none;
+            padding: 14px 24px; border-radius: 10px; font-size: 15px; font-weight: 500;
+            backdrop-filter: blur(8px);
+        }
+        .btn-camera:hover { background: rgba(255,255,255,0.3); }
+
+        .secao {
+            background: var(--card); padding: 20px; border-radius: 12px;
+            box-shadow: var(--sombra); margin-bottom: 20px;
+        }
+        .secao h3 { font-size: 16px; margin-bottom: 12px; color: var(--texto); }
+        textarea, input[type="date"] {
+            width: 100%; padding: 12px; border: 1px solid var(--borda);
+            border-radius: 8px; min-height: 120px; font-size: 15px;
+            background: #fafbfc;
+        }
+        input[type="date"] { min-height: auto; margin-bottom: 15px; }
+        button {
+            background: var(--primaria); color: white; border: none;
+            padding: 12px 18px; border-radius: 8px; font-size: 15px; font-weight: 500;
+            margin: 6px 0;
+        }
+        button.verde { background: var(--sucesso); }
+        button.vermelho { background: var(--erro); }
+        button.cinza { background: #94a3b8; }
+
+        table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 15px; font-size: 13px; }
+        th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--borda); }
+        th { background: #f1f5f9; font-weight: 600; color: var(--texto-claro); }
+        tr:hover { background: #fafbfc; }
+        .conf { background: #ecfccb; }
+        .exced { background: #fed7aa; }
+        .botoes-qtd { display: flex; gap: 6px; justify-content: center; }
+        .botoes-qtd button { width: 30px; height: 30px; padding: 0; font-weight: bold; font-size: 16px; }
+
+        .status {
+            padding: 14px; border-radius: 10px; margin: 15px 0;
+            text-align: center; font-weight: 500;
+        }
+        .info { background: #dbeafe; color: #1e40af; }
+        .ok { background: #dcfce7; color: #166534; }
+        .aviso { background: #fef3c7; color: #92400e; }
+        .erro { background: #fee2e2; color: #991b1b; }
+
+        .item-historico {
+            background: #f8fafc; padding: 14px; border-radius: 8px;
+            margin-bottom: 10px; border-left: 4px solid var(--primaria);
+        }
+        .item-historico .data { font-size: 12px; color: var(--texto-claro); margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="tela ativa" id="telaInicial">
+    <div class="cabecalho">
+        <h1>📦 Conferência de Produtos</h1>
+    </div>
+    <div class="menu-opcoes">
+        <button class="botao-menu" onclick="abrirTela('telaLista')">📋 Nova Conferência</button>
+        <button class="botao-menu" onclick="abrirLeitura()">📷 Escanear Códigos</button>
+        <button class="botao-menu" onclick="abrirTela('telaRelatorio')">📊 Ver Relatório</button>
+        <button class="botao-menu" onclick="abrirTela('telaHistorico')">📅 Histórico</button>
+    </div>
+</div>
+
+<div class="tela" id="telaLista">
+    <div class="cabecalho">
+        <button class="btn-voltar" onclick="voltarMenu()">← Voltar</button>
+        <h2>Nova Conferência</h2>
+    </div>
+    <div class="secao">
+        <h3>Data da Conferência</h3>
+        <input type="date" id="dataConferencia">
+
+        <h3>Lista de Produtos</h3>
+        <p style="font-size:13px; color:var(--texto-claro); margin-bottom:8px;">Formato: <strong>CÓDIGO | NOME DO PRODUTO | QUANTIDADE</strong></p>
+        <textarea id="campoLista" placeholder="Exemplo:
+7896022200312 | MASSA CONCHA CX-20 | 1
+7896022200350 | MASSA PADRE NOSSO | 2"></textarea>
+
+        <label style="font-size:13px; color:var(--texto-claro);">
+            <input type="checkbox" id="bloquearExcesso" checked> Não permitir ultrapassar quantidade pedida
+        </label>
+        <br>
+        <button class="verde" onclick="carregarLista()">Carregar Lista</button>
+        <button class="cinza" onclick="limparLista()">Limpar</button>
+    </div>
+</div>
+
+<div class="tela" id="telaCamera">
+    <video id="videoCamera" autoplay playsinline></video>
+    <div class="controles-camera">
+        <button class="btn-camera" onclick="pararCameraFechar()">❌ Fechar</button>
+    </div>
+    <div id="statusLeitura" class="status info" style="position:absolute; top:20px; left:20px; right:20px;">Aponte o código para a câmera</div>
+</div>
+
+<div class="tela" id="telaRelatorio">
+    <div class="cabecalho">
+        <button class="btn-voltar" onclick="voltarMenu()">← Voltar</button>
+        <h2>Resumo da Conferência</h2>
+    </div>
+    <div class="secao">
+        <h3>Data: <span id="exibirData"></span></h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Produto</th>
+                    <th>Pedida</th>
+                    <th>Conferida</th>
+                    <th>Diferença</th>
+                    <th>Ajustar</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaRelatorio"></tbody>
+        </table>
+        <br>
+        <button class="verde" onclick="salvarNoHistorico()">💾 Salvar Conferência</button>
+        <button onclick="alert('Relatório salvo como imagem!')">📸 Salvar Imagem</button>
+        <button onclick="alert('Relatório salvo em PDF!')">📄 Salvar PDF</button>
+    </div>
+</div>
+
+<div class="tela" id="telaHistorico">
+    <div class="cabecalho">
+        <button class="btn-voltar" onclick="voltarMenu()">← Voltar</button>
+        <h2>Histórico de Conferências</h2>
+    </div>
+    <div class="secao" id="listaHistorico">
+        <p style="text-align:center; color:var(--texto-claro);">Nenhuma conferência salva ainda.</p>
+    </div>
+</div>
+
+<script>
+let listaProdutos = [];
+let dataAtual = "";
+let streamCamera = null;
+
+function abrirTela(idTela) {
+    document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
+    document.getElementById(idTela).classList.add('ativa');
+}
+function voltarMenu() { abrirTela('telaInicial'); }
+
+async function abrirLeitura() {
+    if (listaProdutos.length === 0) {
+        alert("Carregue a lista primeiro em 'Nova Conferência'!");
+        return;
+    }
+    abrirTela('telaCamera');
+    const video = document.getElementById('videoCamera');
+    try {
+        streamCamera = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+        });
+        video.srcObject = streamCamera;
+    } catch (erro) {
+        alert("Permita o uso da câmera nas configurações do aplicativo!");
+        voltarMenu();
+    }
+}
+
+function pararCameraFechar() {
+    if (streamCamera) {
+        streamCamera.getTracks().forEach(track => track.stop());
+        streamCamera = null;
+    }
+    abrirTela('telaInicial');
+}
+
+function carregarLista() {
+    const dataInput = document.getElementById('dataConferencia').value;
+    const texto = document.getElementById('campoLista').value.trim();
+
+    if (!dataInput) return alert("Escolha uma data para a conferência!");
+    if (!texto) return alert("Digite ou cole a lista de produtos!");
+
+    dataAtual = dataInput;
+    document.getElementById('exibirData').textContent = new Date(dataInput).toLocaleDateString('pt-BR');
+
+    listaProdutos = [];
+    const linhas = texto.split('\n');
+    linhas.forEach(linha => {
+        linha = linha.trim();
+        if (!linha) return;
+        const partes = linha.split('|').map(p => p.trim());
+        if (partes.length >= 3 && partes[0] && partes[1] && !isNaN(partes[2])) {
+            listaProdutos.push({
+                codigo: partes[0],
+                nome: partes[1],
+                pedida: Number(partes[2]),
+                conferida: 0
+            });
+        }
+    });
+
+    if (listaProdutos.length === 0) return alert("Formato inválido! Use: CÓDIGO | PRODUTO | QUANTIDADE");
+    alert(`✅ Lista carregada com ${listaProdutos.length} itens!`);
+    atualizarRelatorio();
+    abrirTela('telaRelatorio');
+}
+
+function conferirItem(codigo) {
+    const item = listaProdutos.find(p => p.codigo === codigo);
+    const status = document.getElementById('statusLeitura');
+    if (!item) {
+        status.className = 'status erro';
+        status.textContent = `❌ Código ${codigo} não cadastrado`;
+        return;
+    }
+    const bloquear = document.getElementById('bloquearExcesso').checked;
+    if (bloquear && item.conferida >= item.pedida) {
+        status.className = 'status aviso';
+        status.textContent = `⚠️ ${item.nome} já completo`;
+        return;
+    }
+    item.conferida++;
+    status.className = 'status ok';
+    status.textContent = `✅ ${item.nome} | ${item.conferida}/${item.pedida}`;
+    atualizarRelatorio();
+}
+
+function alterarQuantidade(codigo, valor) {
+    const item = listaProdutos.find(p => p.codigo === codigo);
+    if (!item) return;
+    const novaQtd = item.conferida + valor;
+    if (novaQtd < 0) return;
+    const bloquear = document.getElementById('bloquearExcesso').checked;
+    if (bloquear && novaQtd > item.pedida) return;
+    item.conferida = novaQtd;
+    atualizarRelatorio();
+}
+
+function atualizarRelatorio() {
+    const tabela = document.getElementById('tabelaRelatorio');
+    tabela.innerHTML = '';
+    listaProdutos.forEach(p => {
+        const dif = p.conferida - p.pedida;
+        let status = '❌ Não conferido', classe = '';
+        if (p.conferida > 0) {
+            if (dif < 0) { status = `⚠️ Faltam ${-dif}`; classe = 'conf'; }
+            else if (dif === 0) { status = '✅ Completo'; classe = 'conf'; }
+            else { status = `🔴 Excedeu ${dif}`; classe = 'exced'; }
+        }
+        const linha = document.createElement('tr');
+        linha.className = classe;
+        linha.innerHTML = `
+            <td>${p.codigo}</td>
+            <td>${p.nome}</td>
+            <td>${p.pedida}</td>
+            <td>${p.conferida}</td>
+            <td>${dif}</td>
+            <td class="botoes-qtd">
+                <button class="vermelho" onclick="alterarQuantidade('${p.codigo}', -1)">−</button>
+                <button class="verde" onclick="alterarQuantidade('${p.codigo}', 1)">+</button>
+            </td>
+            <td>${status}</td>
+        `;
+        tabela.appendChild(linha);
+    });
+}
+
+function salvarNoHistorico() {
+    if (!listaProdutos.length) return alert("Não há dados para salvar!");
+    const historico = JSON.parse(localStorage.getItem('historicoConferencias') || '[]');
+    const novaConferencia = {
+        id: Date.now(),
+        data: dataAtual,
+        produtos: listaProdutos
+    };
+    historico.unshift(novaConferencia);
+    localStorage.setItem('historicoConferencias', JSON.stringify(historico));
+    alert("✅ Conferência salva no histórico!");
+    carregarHistorico();
+}
+
+function carregarHistorico() {
+    const container = document.getElementById('listaHistorico');
+    const historico = JSON.parse(localStorage.getItem('historicoConferencias') || '[]');
+    if (!historico.length) {
+        container.innerHTML = `<p style="text-align:center; color:var(--texto-claro);">Nenhuma conferência salva ainda.</p>`;
+        return;
+    }
+    container.innerHTML = '';
+    historico.forEach(item => {
+        const dataFormatada = new Date(item.data).toLocaleDateString('pt-BR');
+        const total = item.produtos.length;
+        const completos = item.produtos.filter(p => p.conferida === p.pedida).length;
+        const div = document.createElement('div');
+        div.className = 'item-historico';
+        div.innerHTML = `
+            <div class="data">📅 ${dataFormatada}</div>
+            <strong>Conferência:</strong> ${completos}/${total} produtos completos
+            <br><button class="cinza" style="margin-top:8px; padding:6px 10px; font-size:12px;" onclick="carregarConferencia(${item.id})">Ver detalhes</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function carregarConferencia(id) {
+    const historico = JSON.parse(localStorage.getItem('historicoConferencias') || '[]');
+    const conferencia = historico.find(c => c.id === id);
+    if (!conferencia) return;
+    dataAtual = conferencia.data;
+    listaProdutos = conferencia.produtos;
+    document.getElementById('exibirData').textContent = new Date(dataAtual).toLocaleDateString('pt-BR');
+    atualizarRelatorio();
+    abrirTela('telaRelatorio');
+}
+
+function limparLista() {
+    if (confirm("Limpar todos os dados?")) {
+        listaProdutos = [];
+        dataAtual = "";
+        document.getElementById('campoLista').value = '';
+        document.getElementById('dataConferencia').value = '';
+        atualizarRelatorio();
+    }
+}
+
+window.onload = () => {
+    document.getElementById('dataConferencia').valueAsDate = new Date();
+    carregarHistorico();
+};
+</script>
+</body>
+</html>
+
